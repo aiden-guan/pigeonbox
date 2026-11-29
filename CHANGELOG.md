@@ -28,6 +28,9 @@ PigeonBox is now fully open source and self-hosted. The server that powered Pige
 - The example GPT-4.1 mini model no longer receives unsupported reasoning parameters.
 - Inbox controls and messages retain the full workspace width above 600 pixels.
 
+### Documentation
+- Restored the original launch film as the README's lead visual and brought install, self-hosting, and download links to the top.
+
 ### Removed
 - Plans, subscriptions and Stripe billing.
 - The Cloud waitlist, the usepigeonbox.com dashboard connection, and the "Sent with PigeonBox" footer.

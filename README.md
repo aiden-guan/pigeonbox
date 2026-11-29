@@ -1,34 +1,42 @@
+<div align="center">
+
+<img src="apps/extension/public/icons/icon128.png" width="76" height="76" alt="">
+
 # PigeonBox
 
-**Sort Gmail, understand a thread, and prepare a reply from a workspace inside your inbox. Free and open source, and it runs on your computer or on a server you own.**
+**An open-source AI workspace inside Gmail.**
 
-PigeonBox is a Manifest V3 Chrome extension with a local mailbox index and on-device AI options. This repository contains the extension and the full MIT-licensed server, including the dashboard, tracking and always-on Gmail features formerly offered as PigeonBox Cloud. You choose where AI runs, where mail data is stored and whether to track mail. Your server's access list controls who can sign in and use its configured features.
+See what needs a reply, catch up on a thread, and draft your next message.<br>
+Run PigeonBox on your computer or deploy the full stack on your own accounts.
 
-[Install](#install) · [Self-hosting](docs/self-hosting.md) · [How it works](#architecture) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
+**[Install](#install)** · **[Self-host](docs/self-hosting.md)** · [Download](https://github.com/aiden-guan/pigeonbox/releases/latest) · [Docs](docs/README.md)
 
 [![CI](https://github.com/aiden-guan/pigeonbox/actions/workflows/ci.yml/badge.svg)](https://github.com/aiden-guan/pigeonbox/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/aiden-guan/pigeonbox?label=release)](https://github.com/aiden-guan/pigeonbox/releases)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-![PigeonBox's server Home workspace, captured from the compiled extension with synthetic mail and API responses](assets/readme/hero.png)
+</div>
 
-*All captures below render the compiled extension in a disposable Chromium profile with synthetic mail. Server responses and prepared text are fixtures; these images demonstrate the interface, not live Gmail, model quality, or a deployed server. [Capture provenance and reproduction](assets/readme/README.md).*
+https://github.com/user-attachments/assets/d334da3f-d4c5-453b-8cd5-c12ca366e33e
 
-## From inbox to next action
+<p align="center"><sub>Original launch film · 1:50 · <a href="https://github.com/aiden-guan/pigeonbox/releases/download/launch-film-v1/pigeonbox-launch.mp4">Download MP4</a> · <a href="launch-video/">Film source</a></sub></p>
 
-Gmail tells you what arrived. PigeonBox adds a working view of what needs a reply, what is waiting on someone else, and what can be read later. Open a brief, inspect its source thread, and prepare your response without moving to another mail client.
+## Inside Gmail
+
+PigeonBox puts replies, follow-ups, and thread briefs beside your inbox. The same MIT-licensed repo ships the Chrome extension and optional server for tracking, a dashboard, and Gmail workflows that keep running after you close the tab.
 
 | Triage the inbox | Read the thread brief |
 | :--- | :--- |
 | <img src="assets/readme/feature-triage.png" width="400" alt="Local Respond inbox rendered with synthetic threads"> | <img src="assets/readme/feature-companion.png" width="400" alt="Local Pidgy Brief showing a seeded summary and action items"> |
-| Respond, Waiting, FYI, and Follow-ups organize locally indexed threads. Rules work with AI disabled; local importance ranking can learn from your choices. | A thread brief brings the summary, action items, dates, and source email into the workspace. Full text becomes available as threads are opened or ingested. |
+| Respond, Waiting, FYI, and Follow-ups organize indexed threads. Inbox rules work with AI disabled. | Read the summary, dates, and next actions, then open the source email. |
 
-| Review a prepared reply · server fixture | Ask with sources · server fixture |
+| Review a draft | Ask with sources |
 | :--- | :--- |
 | <img src="assets/readme/feature-drafting.png" width="400" alt="Prepared reply review rendered with a synthetic server response"> | <img src="assets/readme/feature-ask.png" width="400" alt="Chat answer rendered with a fixture citation and partial coverage notice"> |
-| Inspect a prepared variant before placing it in Gmail. Local drafting uses the AI provider you pick; drafts prepared in the background come from your server. | Chat shows source references and coverage information. Local mode searches the browser's index; server mode searches the mail your server has synced. An incomplete index cannot establish that mail does not exist. |
+| Review and edit a draft before placing it in Gmail. Your server can prepare replies in the background. | Chat cites the threads it found and shows how much mail it could search. |
 
-Also included: keyboard triage, reusable snippets, reminders, open/click activity, and a Track PDF composer action for tracked document links. What's available depends on your settings and on what your server is configured for.
+*Screenshots show the compiled extension with sample mail and simulated server responses. [Capture details](assets/readme/README.md).*
+
+Use keyboard shortcuts to triage mail, save reusable snippets, set reminders, and optionally track email opens, link clicks, and PDF activity.
 
 ### Try one complete workflow
 
