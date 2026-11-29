@@ -17,19 +17,21 @@ For a local-only install, use `npm run setup -- --open`; you can add tracking la
 `setup`:
 
 1. checks your Node.js version,
-2. runs `npm ci` if dependencies are missing,
+2. runs `npm ci` on first setup and again when the lockfile or Node ABI changes,
 3. creates a gitignored `.env` from `.env.example` with a generated tracker token, and `workers/tracker/.dev.vars`,
 4. writes `.local/tracker.txt` (private tracker setup notes and a generated personal API token),
 5. builds everything and checks the built `manifest.json`,
 6. with `--open`, opens the build folder and `chrome://extensions`.
 
-If you use several Chrome profiles, create a gitignored `.local/chrome.json` so `--open` uses the right one:
+Choose the browser and profile for `--open` in the ignored `.local/chrome.json` file. The supported browser values are `chrome`, `chromium`, `edge`, and `brave`. You can omit the profile and Gmail address.
 
 ```json
-{ "profileDirectory": "Profile 1", "gmailAccount": "you@example.com" }
+{ "browser": "chrome", "profileDirectory": "Profile 1", "gmailAccount": "you@example.com" }
 ```
 
 ## Load the extension
+
+An agent with desktop access can complete these steps in your browser. [Agent install guide](../INSTALL.md).
 
 1. `chrome://extensions` → turn on **Developer mode**.
 2. **Load unpacked** → `apps/extension/dist` (the folder with `manifest.json`).

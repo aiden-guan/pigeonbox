@@ -9,7 +9,7 @@
  * or AI key. --tracking offers Convex setup.
  */
 import { spawnSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,7 +30,7 @@ function run(command, args) {
   const result = spawnSync(command, args, {
     cwd: root,
     stdio: 'inherit',
-    shell: process.platform === 'win32',
+    shell: process.platform === 'win32' && command !== process.execPath,
   });
   if (result.error) fail(`${command} could not be started: ${result.error.message}`);
   return result.status ?? 1;
@@ -61,12 +61,20 @@ if (!Number.isFinite(nodeMajor) || nodeMajor < 24 || (nodeMajor === 24 && nodeMi
   );
 }
 
-if (!existsSync(join(root, 'node_modules', 'typescript'))) {
-  console.log('\nInstalling dependencies (first time only)…\n');
-  const status = existsSync(join(root, 'package-lock.json'))
+const lockPath = join(root, 'package-lock.json');
+const dependencyStamp = join(root, 'node_modules', '.pigeonbox-setup');
+const fingerprint = existsSync(lockPath)
+  ? createHash('sha256').update(readFileSync(lockPath)).update(process.versions.modules).digest('hex')
+  : null;
+const currentDependencies = existsSync(join(root, 'node_modules', 'typescript')) &&
+  (!fingerprint || (existsSync(dependencyStamp) && readFileSync(dependencyStamp, 'utf8') === fingerprint));
+if (!currentDependencies) {
+  console.log('\nInstalling dependencies for this checkout…\n');
+  const status = fingerprint
     ? run('npm', ['ci'])
     : run('npm', ['install']);
   if (status !== 0) fail('Dependency install failed. Fix the error above, then run npm run setup again.');
+  if (fingerprint) writeFileSync(dependencyStamp, fingerprint);
 }
 
 const envPath = join(root, '.env');
@@ -180,9 +188,9 @@ PigeonBox ${manifest.version} is built.
 
   ${dist}
 
-Load it: chrome://extensions → Developer mode → Load unpacked → pick the folder above.
-Then open Gmail. Settings → "How should PigeonBox run?" picks on-device AI, Ollama or your own key.
-Categories work with AI off.
+Open Manage Extensions in your Gmail browser profile. Reload an existing PigeonBox card,
+or turn on Developer mode and use Load unpacked with the folder above.
+Then open Gmail and finish PigeonBox onboarding. Inbox rules work with AI off.
 
 Develop:   npm run dev   (then Reload on chrome://extensions)
            or npm run dev:reload, then use Settings → Developer → "Reload extension" to rebuild + reload
@@ -192,7 +200,8 @@ Tracking:  recommended Convex setup: npm run setup:tracker -- --open (asks befor
            Cloudflare Worker + Supabase: docs/tracker-cloudflare.md
            Local development only: npm run tracker at 127.0.0.1:8787 (memory by default)
 Server:    your own PigeonBox server for AI, tracking and always-on Gmail:
-           cp server.env.example server.env, fill it in, then npm run server:deploy (docs/self-hosting.md)
+           npm run server:deploy -- --init, fill in server.env, then npm run server:deploy -- --open
+           See docs/self-hosting.md for provider setup.
 `);
 
 if (setupTracking) {
@@ -200,7 +209,10 @@ if (setupTracking) {
   if (openAfter) args.push('--open');
   if (trackerApproved) args.push('--yes');
   const status = run(process.execPath, args);
-  if (status !== 0) process.exit(status);
+  if (status !== 0) {
+    if (openAfter) run(process.execPath, [join(root, 'scripts', 'open.mjs')]);
+    process.exit(status);
+  }
 } else if (openAfter) {
   const status = run(process.execPath, [join(root, 'scripts', 'open.mjs')]);
   if (status !== 0) process.exit(status);

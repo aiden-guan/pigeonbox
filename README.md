@@ -63,6 +63,14 @@ PigeonBox sends no usage analytics. The only services it talks to are the ones y
 
 ## Install
 
+### Install with an agent
+
+```text
+Install PigeonBox on this computer by following https://raw.githubusercontent.com/aiden-guan/pigeonbox/main/INSTALL.md. Use computer control to load it in my Gmail browser and finish setup. Pause for anything I need to authorize, then continue.
+```
+
+For the full stack, add **“Set up my own PigeonBox server with always-on Gmail.”** [Agent install guide](INSTALL.md).
+
 ### Build from source
 
 Use the Node.js version in [.nvmrc](.nvmrc), npm, Git, and Chrome 116+ (or a compatible Chromium browser). With nvm installed, run `nvm install` and `nvm use` after cloning.
@@ -79,13 +87,13 @@ The setup helper installs dependencies, generates ignored local tracker configur
 2. Select **Load unpacked → apps/extension/dist**.
 3. Open or reload Gmail and start onboarding from the PigeonBox toolbar icon.
 
-For an AI-assisted install, give your coding agent the instructions in [INSTALL.md](INSTALL.md). See [local setup](docs/local-setup.md) for manual dependency installation, provider setup, and troubleshooting; `npm run dev` watches the extension.
+See [local setup](docs/local-setup.md) for dependency installation, provider setup, and troubleshooting. Use `npm run dev` to watch the extension.
 
 ### Add your own server
 
 ```bash
-cp server.env.example server.env   # fill in Supabase, AI and Google values
-npm run server:deploy
+npm run server:deploy -- --init   # fill in Supabase, AI and Google values in server.env
+npm run server:deploy -- --open
 ```
 
 The deploy script migrates your Supabase database, deploys the API and tracker Workers to your Cloudflare account, points your extension build at them, and checks the result. The [self-hosting guide](docs/self-hosting.md) walks through every account and value, including the optional always-on Gmail layer.

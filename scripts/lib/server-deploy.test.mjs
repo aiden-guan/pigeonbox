@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync, statSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { parseEnv, validateServerEnv, httpsOrigin, loadSecrets, apiVars, apiSecrets, trackerSecrets, authRedirects } from '../server/deploy.mjs';
+import { initServerEnv, parseEnv, validateServerEnv, httpsOrigin, loadSecrets, apiVars, apiSecrets, trackerSecrets, authRedirects } from '../server/deploy.mjs';
 
 const env = {
   ALLOWED_EMAILS: 'owner@example.test', SUPABASE_URL: 'https://project.supabase.co',
@@ -16,6 +16,21 @@ const env = {
 const urls = { api: 'https://api.example.test', tracker: 'https://tracker.example.test' };
 const extension = 'a'.repeat(32);
 const secrets = { DATA_ENCRYPTION_KEYS: `k1:${Buffer.alloc(32, 1).toString('base64')}`, IP_HASH_SALT: 'test-salt', INTERNAL_JOB_SECRET: 'test-job-secret' };
+
+test('server initialization creates a private config and preserves an existing one', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pigeonbox-server-init-'));
+  const file = join(dir, 'server.env');
+  const template = join(dir, 'server.env.example');
+  try {
+    writeFileSync(template, 'VALUE=example\n');
+    assert.equal(initServerEnv(file, template), true);
+    if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600);
+    assert.equal(readFileSync(file, 'utf8'), 'VALUE=example\n');
+    writeFileSync(file, 'VALUE=configured\n');
+    assert.equal(initServerEnv(file, template), false);
+    assert.equal(readFileSync(file, 'utf8'), 'VALUE=configured\n');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
 
 test('env parsing preserves quoted credentials and accepts inline comments without executing shell syntax', () => {
   assert.deepEqual(parseEnv(`export CLOUD_AI_API_KEY="value # literal" # comment\r\nWORKERS_PAID=true # paid plan\nTOKEN='$(command)'\n`), {
@@ -29,6 +44,7 @@ test('configuration rejects incomplete optional groups, placeholders and invalid
   for (const patch of [
     { ALLOWED_EMAILS: 'you@example.com' }, { CLOUD_AI_API_KEY: '' },
     { GOOGLE_PUBSUB_TOPIC: 'projects/test/topics/mail' }, { TRACKER_QUEUE: 'yes' },
+    { GOOGLE_CLIENT_ID: 'client-id' }, { GOOGLE_CLIENT_SECRET: 'client-secret' },
     { API_URL: 'https://api.example.test/dashboard' }, { EXTRA_EXTENSION_IDS: 'invalid' },
   ]) assert.throws(() => validateServerEnv({ ...env, ...patch }));
   assert.equal(httpsOrigin('CLOUD_AI_BASE_URL', env.CLOUD_AI_BASE_URL), 'https://ai.example.test');

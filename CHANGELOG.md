@@ -14,11 +14,13 @@ PigeonBox is now fully open source and self-hosted. The server that powered Pige
 - **Your own PigeonBox server.** The API, always-on Gmail layer, dashboard, tracker and database schema now live here (`packages/server`, `workers/api`, `workers/server-tracker`, `apps/web`, `supabase/`). Fill in `server.env` and run `npm run server:deploy` to deploy it to your own Cloudflare and Supabase accounts; the [self-hosting guide](docs/self-hosting.md) covers every step.
 - `ALLOWED_EMAILS` decides who may sign in to your server. Everyone on it gets every feature the server is configured for.
 - `npm run server:dev` runs the server on your computer with mock AI and a development sign-in, and `npm run server:smoke` checks a deployment.
+- `npm run server:deploy -- --init` prepares the local server configuration. Deploy with `--open` to open the browser's extension controls and server setup dashboard.
 
 ### Changed
 - "PigeonBox Pro" is now "your PigeonBox server". Release builds no longer include a server address; build from source to use your server.
 - A monthly AI budget per account is off unless you set one.
 - Tagged builds publish to GitHub Releases for unpacked installation.
+- Local setup refreshes dependencies when the lockfile or Node runtime changes. The browser opener supports Chrome, Chromium, Edge and Brave profiles.
 
 ### Fixed
 - New Supabase projects get explicit server-only Data API grants for accounts, usage and tracking. Account management and tracked PDFs support the current Supabase secret key format.
@@ -27,9 +29,11 @@ PigeonBox is now fully open source and self-hosted. The server that powered Pige
 - Deployment stops if a recorded server has lost its encryption secrets; it also configures sign-in redirects for extra extension IDs and accepts comments in `server.env`.
 - The example GPT-4.1 mini model no longer receives unsupported reasoning parameters.
 - Inbox controls and messages retain the full workspace width above 600 pixels.
+- Server deployment builds the shared workspaces before validating config, so it works directly after dependency installation.
 
 ### Documentation
 - Restored the original launch film as the README's lead visual and brought install, self-hosting, and download links to the top.
+- Agent-assisted installation uses the browser and desktop tools to load PigeonBox, finish onboarding, and verify setup. The agent resumes after sign-in and permission prompts.
 
 ### Removed
 - Plans, subscriptions and Stripe billing.

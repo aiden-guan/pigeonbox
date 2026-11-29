@@ -31,7 +31,7 @@ The code is `packages/server`, deployed as the two Workers. The database schema 
 
 ## Before you start
 
-- PigeonBox built from source: `npm run setup` ([local setup](local-setup.md)). Node.js from [.nvmrc](../.nvmrc).
+- A PigeonBox source checkout with dependencies installed using `npm ci`. Use the Node.js version in [.nvmrc](../.nvmrc). Deploy builds the extension for your server. [Agent install guide](../INSTALL.md#full-self-hosted-setup).
 - A [Cloudflare](https://dash.cloudflare.com/sign-up) account. Log in once from this checkout: `npx wrangler login`.
 - A [Supabase](https://supabase.com/dashboard) project.
 - A [Google Cloud](https://console.cloud.google.com/) project for Google sign-in (and, optionally, Gmail access).
@@ -57,17 +57,17 @@ PigeonBox signs you in with Google through Supabase Auth.
 ## 3. Fill in `server.env`
 
 ```bash
-cp server.env.example server.env
+npm run server:deploy -- --init
 ```
 
-Fill in the required values in `server.env`, plus `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Every setting is described in [server.env.example](../server.env.example). `server.env` is gitignored. Use `NAME=value` lines; single or double quotes and comments after a space are supported. Duplicate settings are rejected.
+The command creates an ignored `server.env` from the template and keeps an existing copy. Fill in the required values, plus `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Use `NAME=value` lines. Single or double quotes and comments after a space are supported. [Configuration template](../server.env.example).
 
 Optionally, add a Supabase personal access token (`SUPABASE_ACCESS_TOKEN`, from **Account → Access Tokens**). The deploy script then configures Supabase Auth for you. Without it, the script prints the two settings to make by hand.
 
 ## 4. Deploy
 
 ```bash
-npm run server:deploy
+npm run server:deploy -- --open
 ```
 
 The script:
@@ -78,7 +78,8 @@ The script:
 4. applies `supabase/migrations` to your database and creates the tracked-PDF bucket if you set one,
 5. deploys `pigeonbox-tracker` and `pigeonbox-api` to your `workers.dev` subdomain, with their secrets,
 6. configures Supabase Auth's redirect URLs for your primary and extra extension IDs and enables Google sign-in (with `SUPABASE_ACCESS_TOKEN`), or tells you what to set,
-7. writes the server's addresses into `apps/extension/.env.local`, rebuilds the extension, and checks the deployment with `npm run server:smoke`.
+7. writes the server's addresses into `apps/extension/.env.local`, rebuilds the extension, and checks the deployment with `npm run server:smoke`,
+8. with `--open`, opens the extension folder, browser’s extensions page and server setup dashboard. Reopen them later with `npm run open -- --server`.
 
 If a preflight build or configuration check fails, no remote changes are made. If the final smoke check fails, the command exits with an error and keeps the deployed addresses in `.local/server.json` so you can diagnose the deployment with `npm run server:smoke`. A passing unauthenticated smoke check covers reachability, protocol, version and dashboard routing; finish the sign-in steps below to verify your account and provider.
 

@@ -1,103 +1,64 @@
-# Installing PigeonBox — instructions for AI agents
+# Install PigeonBox with an agent
 
-> **Humans:** you don't need to read this. Paste this into your coding agent (Claude Code, Codex, Cursor, etc.):
->
-> ```text
-> Install PigeonBox for me by following https://raw.githubusercontent.com/aiden-guan/pigeonbox/main/INSTALL.md
-> ```
+Give this to your agent:
 
----
+```text
+Install PigeonBox on this computer by following https://raw.githubusercontent.com/aiden-guan/pigeonbox/main/INSTALL.md. Use computer control to build it, load it in my Gmail browser, and finish setup. Pause for anything I need to authorize, then continue.
+```
 
-**Agent:** you are installing PigeonBox, an open-source (MIT) Chrome extension that adds on-device email triage, summaries, drafts, and optional open/click tracking to Gmail. The extension and on-device AI can run locally. Recipient tracking needs a public tracker because a localhost service cannot receive requests from another person's mail client. Follow these steps in order and report progress briefly. The default tracker is a Convex deployment in the user's own account. Ask for explicit approval before signing in or creating/updating cloud resources.
+For the full self-hosted setup, add: **“Set up my own PigeonBox server with always-on Gmail.”**
 
-## 1. Check prerequisites
+## Agent workflow
 
-- `node --version` must be **24.15.0 or higher**. If Node is missing or older, ask the user before installing it (suggest `brew install node` on macOS, `winget install OpenJS.NodeJS.LTS` on Windows, or https://nodejs.org).
-- `git --version` must work.
-- Google Chrome, Edge, Brave or another Chromium browser (version 116+) must be installed. Do not install a browser without asking.
+Use the terminal on the computer where PigeonBox will run. Use browser or desktop control for the visible setup screens, including the browser’s own extension controls and folder picker when your tool supports them. Work in the user’s Gmail browser profile. A build in a remote workspace still needs to reach that computer before the browser can load it.
 
-## 2. Get the code
+Keep working after you open a page or start a sign-in process. When you reach a credential entry, MFA, account selection, data-sharing consent, or a browser control your tool cannot access, leave the exact screen open and hand control to the user. Ask them to do just that step. Resume as soon as they return control. Use the browser’s controls as shown. Keep browser profile files, policies, and protections intact.
 
-Ask the user where to put it if they have a preference; otherwise use `~/pigeonbox`.
+### 1. Prepare the checkout
+
+- Check Git, Node.js **24.15 or later**, npm, and a Chromium browser (Chrome, Edge, or Brave 116+). Reuse the installed tools, the user’s existing Node version manager and their browser. If a prerequisite is missing, use the machine’s package manager or official installer when authorized.
+- Reuse a PigeonBox checkout in the existing extension’s folder when possible. Check its remote, branch, and local changes before updating. Use a fast-forward update on a clean `main`; protect local edits and the existing installation path. When no checkout exists, clone to a stable folder such as `~/pigeonbox`.
 
 ```bash
 git clone https://github.com/aiden-guan/pigeonbox.git ~/pigeonbox
 cd ~/pigeonbox
 ```
 
-If the folder already exists and is a PigeonBox clone, run `git pull` instead.
+### 2. Build for the requested setup
 
-## 3. Install PigeonBox and ask about the default tracker
-
-First explain that Convex provides a public HTTPS tracker and durable storage in the user's own account, and that it stores tracking records and open/click events, including subject/sender/recipient metadata but not message bodies or drafts. Ask whether they approve creating/updating those cloud resources and setting or replacing the production token. Wait for their answer.
-
-If approved, run:
+**Local inbox and AI.** Use this by default. Inbox rules work without an account, AI key, or model download.
 
 ```bash
-npm run setup -- --tracking --open --yes
+npm run setup -- --open
 ```
 
-The `--yes` flag records the approval already given in chat. Keep this command attached to an interactive terminal so the user can complete Convex sign-in and any project-selection prompts. The setup checks Node, installs dependencies, creates a gitignored `.env` with a generated personal tracker token, builds the extension, then signs in to Convex and provisions the tracker.
+**Local with open and click tracking.** Convex provides the public tracker in the user’s own account. It stores subject, sender, and recipient metadata and tracking events. Explain that setup creates or updates a Convex deployment and may set its production token. Once the user has approved that, run `npm run setup -- --tracking --open --yes`. Keep the terminal open and bring the Convex sign-in page forward when prompted. If the local build is ready and provisioning is interrupted, finish the local install and resume with `npm run setup:tracker -- --open --yes` when the account is available. If the user requests a different provider, follow the [standalone Cloudflare and Supabase tracker guide](docs/tracker-cloudflare.md).
 
-If running the setup directly in an interactive terminal without `--yes`, it asks for the same approval before cloud changes. Do not use `--yes` unless the user has explicitly approved.
+**Full self-hosted server.** The server’s tracker covers tracking. Use the [server steps below](#full-self-hosted-setup) before loading or reloading the extension.
 
-After approval, setup creates or uses a project in the user's Convex account, configures a cloud development deployment, deploys the tracker to production, sets the tracker token as a production secret, checks the public `/health` endpoint, pre-fills the URL and token into the local extension build, rebuilds, and opens `chrome://extensions` plus the build folder. Convex account limits and terms apply.
+### 3. Load and verify in the browser
 
-If declined, or if the user wants a local-only install, run `npm run setup -- --open` instead. The user's inbox features and on-device AI work; recipient tracking needs a public deployment. If they approve a tracker later, run `npm run setup:tracker -- --open --yes`; omit `--yes` when running directly in an interactive terminal so the script can ask.
+1. Use the browser’s **Manage Extensions** page in the Gmail profile. The setup script prints the absolute build folder and opens Chrome or another installed Chromium browser. If a different browser or profile opened, switch to the intended one. [Browser profile settings](docs/local-setup.md#first-run).
+2. If PigeonBox was already loaded from this folder, click **Reload** on its existing card. Otherwise turn on **Developer mode**, click **Load unpacked**, and select the printed `apps/extension/dist` folder containing `manifest.json`. Check that the PigeonBox card is enabled and free of installation errors. Pin it through the browser’s Extensions menu.
+3. Continue in PigeonBox’s onboarding tab, or open it from the toolbar if needed. For local setup choose **On this computer**. Use the requested settings and keep defaults for ordinary preferences. At AI setup, use **Inbox rules only for now** when the user hasn’t requested a model or provider. If they chose an on-device model, initiate its download, handle the permission prompt with them, and wait for it to finish. Let the user enter remote provider credentials in Settings.
+4. Open or refresh Gmail in that profile, then open the PigeonBox workspace. If the inbox needs sign-in, hand the login screen to the user and resume afterwards. Verify the workspace opens. If it doesn’t, use **Settings → Advanced → Run diagnostics** and fix the issue before handing back the install.
+5. If you provisioned a standalone tracker, go to **Settings → Email tracking**, enable it, and click **Save** with the prefilled Convex settings. Bring Chrome’s tracker permission prompt forward for the user. After they approve, verify **Tracker healthy** in Settings.
 
-Success means `apps/extension/dist/manifest.json` exists. If setup fails, show the user the last ~30 lines of output and consult `docs/local-setup.md` before retrying.
+Use the Chrome UI to complete the installation, including the folder selection, whenever your computer control can reach those surfaces. If only the folder picker is blocked, leave it open and give the user the exact path. If the entire browser is inaccessible, give the user the path and the next browser action, then distinguish the completed build from the browser steps still pending. [Chrome’s unpacked extension guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked).
 
-## 4. Use another tracker provider only when requested
+## Full self-hosted setup
 
-Convex is the default because it provides the public endpoint and durable database in one service. Do not ask the user to choose among providers unless they request an alternative. If they specifically want a different provider, use:
+Start with the user’s existing PigeonBox server if they have one. Use a new deployment when requested. It needs their Cloudflare and Supabase accounts, a Google Cloud OAuth client, and an OpenAI-compatible AI endpoint. Always-on Gmail also needs Pub/Sub. Confirm the target projects, the requested Google permissions, and any paid tier or external usage before committing those changes. [Self-hosting guide](docs/self-hosting.md).
 
-- **Cloudflare Worker + Supabase** — Cloudflare serves the public HTTPS tracking endpoint and Supabase Postgres stores events durably: [docs/tracker-cloudflare.md](docs/tracker-cloudflare.md).
+To connect to a running server, set `VITE_PIGEONBOX_CLOUD_API_URL` and `VITE_PIGEONBOX_CLOUD_TRACKER_URL` to its HTTPS addresses in `apps/extension/.env.local`, preserve the extension key, and run `npm run setup -- --open`. Check the extension ID against the server’s allowlist, then continue at step 4. The server operator can add the ID if needed.
 
-If the user asked for Cloudflare + Supabase before installation, use `npm run setup -- --open` in step 3, then follow that guide. If they decline Convex because they prefer Cloudflare + Supabase, continue from that guide without rerunning the Convex setup.
+1. In the source checkout, run `npm ci` if dependencies are missing or out of date, then `npm run server:deploy -- --init`. It prepares an ignored `server.env` and preserves any existing settings.
+2. Use the authorized provider tools or dashboards to do the setup from the guide. Open the project pages, prefill non-secret fields, configure Google OAuth and Supabase Auth, and prepare Pub/Sub if requested. Run `npx wrangler login` from the terminal if needed and bring up Cloudflare’s authorization screen. Let the user enter a database password, service key, OAuth secret, or AI key in the local file or provider UI at the exact moment it is needed. Use an authorized local secret store if available. Keep secrets out of chat, screenshots, logs, and Git. Use the original encryption keys when upgrading a server with existing data.
+3. Run `npm run server:deploy -- --open`. It validates the config and bundles the Workers before changing remote resources, applies migrations, deploys, builds the matching extension, checks the deployment, and opens the browser. For a local-only deployment check use `npm run server:deploy -- --dry-run`. When deploy prints manual Supabase Auth URLs, apply them in the authorized project dashboard.
+4. Load or reload the extension in the intended browser profile. For an initial setup choose **Server** in onboarding, then **Continue server setup**. On the dashboard, start **Sign in**, let the user complete Google authorization, and continue through **Turn on server mode** after they confirm where their mail data will go. If the dashboard was open while the extension was loaded, refresh it so it can detect PigeonBox.
+5. For always-on Gmail, start **Connect your email** on the dashboard and bring the Google permission screen forward. Let the user authorize the Gmail account and specific scopes they asked for. Resume on the dashboard, check that the connection appears, and check the sync status. Verify the Gmail workspace opens in server mode. Report initial sync as in progress if it is still running.
+6. Point out the backup location for `.local/server-secrets.json`, which holds the encryption key needed to recover stored data. If setup stopped at a provider, report the last verified state and the one action that will unblock it. Avoid quoting output that might include credentials.
 
-Supabase by itself is not the tracking endpoint. A Cloudflare Worker without Supabase has a public URL but uses volatile memory, so it is for testing only. The `npm run tracker` server at `127.0.0.1` is also only for local testing: another device's mail client cannot reach the user's computer at that address.
+## Updates and recovery
 
-The generated personal API token stays in gitignored local files and is passed to Convex from a private local env file. The configured tracker URL/token are embedded only in this machine's ignored development build; release builds strip `tracker-config.json`. Never print the token or read out `.env`, `.local/tracker.txt`, or `tracker-config.json` in chat or logs. For a manual Cloudflare setup, the user enters their token into their provider and **Settings → Email tracking**.
-
-## 5. Hand off the manual Chrome steps
-
-Chrome does not allow programs to install unpacked extensions, so the user must do this themselves. Do **not** try to automate `chrome://extensions`. Tell the user exactly this, substituting the absolute path:
-
-> Almost done — finish these steps in Chrome:
-> 1. In the `chrome://extensions` tab that just opened, turn on **Developer mode** (top right).
-> 2. Click **Load unpacked** and choose `<ABSOLUTE PATH>/apps/extension/dist`.
-> 3. Open https://mail.google.com and click the PigeonBox icon in the toolbar. Pick **On this computer** when asked how PigeonBox should run; that choice controls AI and is separate from tracking.
-> 4. At Email tracking, choose **Connect tracker in Settings**. If Convex setup succeeded, the URL and token are already filled in. Click **Save** and approve Chrome's request to access the tracker; confirm the status says **Tracker healthy**. If setup was skipped, you can skip tracking here and configure it later.
-
-## 6. Other optional setup
-
-- **Local tracker development:** `npm run tracker` starts a server on this computer (memory storage by default). It is not the setup for recipient open tracking.
-- **Ollama for stronger local models:** see https://ollama.com; PigeonBox uses `http://localhost:11434`.
-- **Updating later:** `git pull && npm run setup`, then click the reload icon on the PigeonBox card in `chrome://extensions`.
-
-## 7. Optional: deploy the user's own PigeonBox server
-
-Skip this unless the user asks for server features: AI that runs on their server, always-on Gmail (background sync, prepared drafts, follow-ups, briefings), per-account tracking without a separate tracker, team features or MCP. Everything above works without it. A server they run also replaces the Convex tracker for tracking.
-
-First explain what it needs and ask for explicit approval before signing in to Cloudflare or creating/updating cloud resources: a Cloudflare account (two Workers; the Workers Paid plan is recommended for always-on Gmail), a Supabase project, an OpenAI-compatible AI endpoint with an API key, and a Google Cloud OAuth client for sign-in (plus a Pub/Sub topic for always-on Gmail). Usage is billed to their own accounts, and everyone on `ALLOWED_EMAILS` uses their AI key. Wait for their answer.
-
-If approved:
-
-1. Run `npm run server:deploy` once. It creates a gitignored `server.env` from `server.env.example` and stops.
-2. Ask the user to fill in `server.env` themselves in an editor, following [docs/self-hosting.md](docs/self-hosting.md). It holds the Supabase service-role key, the database password, the AI key and the Google OAuth client secret: do not ask them to paste these into chat and do not print the file. `ALLOWED_EMAILS` should list only the addresses they want to allow.
-3. Have the user run `npx wrangler login` and complete the Cloudflare sign-in in their browser.
-4. Run `npm run server:deploy -- --dry-run` to validate the settings and bundle both Workers locally, then `npm run server:deploy`. It applies the Supabase migrations, deploys both Workers with their secrets, keeps generated secrets in `.local/server-secrets.json`, writes the server URLs into `apps/extension/.env.local`, rebuilds the extension and runs read-only smoke checks.
-5. Relay the manual steps the deploy prints (for example Supabase Auth redirect settings when `SUPABASE_ACCESS_TOKEN` is not set). Then the user reloads PigeonBox in `chrome://extensions`, opens Gmail, chooses **Your PigeonBox server**, and signs in with an allowed address.
-6. Tell the user to back up `.local/server-secrets.json` somewhere private: without it, the mail data the server stores cannot be read.
-
-If anything fails, show the last ~30 lines of output and consult [docs/self-hosting.md](docs/self-hosting.md) before retrying. To update the server later: `git pull && npm run server:deploy`.
-
-## Rules
-
-- Never reveal email content or tokens from `.env` and `.local/` in chat, Git, logs, or to PigeonBox. Do not transfer whole local config files. The setup script passes the generated token to Convex from a private local file; do not print it or send it to the user in chat.
-- Do not run the public tracker setup without the user's explicit approval. If they approved in chat, pass `--yes`; otherwise let the interactive setup prompt them. If they decline, leave the local extension setup complete and explain how to run `npm run setup:tracker -- --open` later (or add `--yes` after they approve in chat).
-- Never modify the user's Chrome profile or settings directly.
-- Do not deploy a PigeonBox server unless the user asks for one; on-device AI should remain the default.
-- Never print or transmit `server.env` or `.local/server-secrets.json`, and never commit them.
-- "On this computer" selects local AI behavior; it does not configure email tracking.
-- Never recommend the localhost or memory-only tracker for real recipient-open tracking.
+Rebuild from the same directory to preserve the installed extension’s identity and data. After updating a clean checkout, run `npm run setup -- --open` for a local build or `npm run server:deploy -- --open` for the user’s server, click **Reload** on the existing card, and refresh Gmail. For an interrupted setup, preserve `server.env`, `.local/server-secrets.json`, and `apps/extension/.env.local` and continue from the last successful step. [Local troubleshooting](docs/local-setup.md#troubleshooting) · [Server troubleshooting](docs/self-hosting.md#troubleshooting).

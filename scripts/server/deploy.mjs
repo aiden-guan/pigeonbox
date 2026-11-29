@@ -2,7 +2,8 @@
 /**
  * Deploy (or update) your PigeonBox server from server.env:
  *
- *   npm run server:deploy             migrate Supabase, deploy both Workers, point the extension at them
+ *   npm run server:deploy -- --init   prepare the local configuration without deploying
+ *   npm run server:deploy -- --open   deploy both Workers, build the extension and open Chrome
  *   npm run server:deploy -- --dry-run validate and bundle locally; nothing leaves this computer
  *
  * Needs a Cloudflare login (`npx wrangler login`) and a Supabase project. Everything
@@ -12,13 +13,14 @@
  */
 import { spawn } from 'node:child_process';
 import { generateKeyPairSync, createHash, randomBytes } from 'node:crypto';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { supabaseServiceHeaders } from '../../packages/server/src/platform/supabase.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const dryRun = process.argv.includes('--dry-run');
+const openAfter = process.argv.includes('--open');
 const localDir = join(root, '.local');
 const wranglerDir = join(localDir, 'wrangler');
 const envPath = join(root, 'server.env');
@@ -75,7 +77,7 @@ function writePrivate(path, text) {
 /** Runs a command, echoing its output while keeping a copy, with stdin left to the person (wrangler may prompt). */
 function run(command, args, { capture = false, input } = {}) {
   return new Promise((resolvePromise) => {
-    const child = spawn(command, args, { cwd: root, stdio: [input === undefined ? 'inherit' : 'pipe', capture ? 'pipe' : 'inherit', 'inherit'], shell: process.platform === 'win32' });
+    const child = spawn(command, args, { cwd: root, stdio: [input === undefined ? 'inherit' : 'pipe', capture ? 'pipe' : 'inherit', 'inherit'], shell: process.platform === 'win32' && command !== process.execPath });
     if (input !== undefined) { child.stdin.on('error', () => {}); child.stdin.end(input); }
     let output = '';
     child.stdout?.on('data', (chunk) => {
@@ -106,12 +108,19 @@ export function httpsOrigin(name, value) {
 // Configuration
 // ---------------------------------------------------------------------------
 
-function loadServerEnv() {
-  if (!existsSync(envPath)) {
-    copyFileSync(join(root, 'server.env.example'), envPath);
-    chmodSync(envPath, 0o600);
-    fail('Created server.env from server.env.example. Fill it in (docs/self-hosting.md lists where each value comes from), then run `npm run server:deploy` again.');
+export function initServerEnv(path = envPath, template = join(root, 'server.env.example')) {
+  if (existsSync(path)) return false;
+  try {
+    writeFileSync(path, readFileSync(template, 'utf8'), { flag: 'wx', mode: 0o600 });
+    return true;
+  } catch (error) {
+    if (error.code === 'EEXIST') return false;
+    throw error;
   }
+}
+
+function loadServerEnv() {
+  if (initServerEnv()) fail('Created server.env from server.env.example. Fill it in (docs/self-hosting.md lists where each value comes from), then run `npm run server:deploy` again.');
   const env = parseEnv(readFileSync(envPath, 'utf8'));
   return validateServerEnv(env);
 }
@@ -129,6 +138,7 @@ export function validateServerEnv(env) {
   }
   if (env.EXTRA_EXTENSION_IDS?.split(',').some((id) => !/^[a-p]{32}$/.test(id.trim()))) fail('EXTRA_EXTENSION_IDS must contain 32-letter extension IDs.');
   if (env.ALLOWED_EMAILS === 'you@example.com') fail('Replace you@example.com in ALLOWED_EMAILS with your own address.');
+  if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) fail('Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET together, or configure Google sign-in in Supabase.');
   const pubsub = PUBSUB.filter((key) => env[key]);
   if (pubsub.length && pubsub.length !== PUBSUB.length) fail(`Always-on Gmail needs both ${PUBSUB.join(' and ')}, or neither.`);
   if (pubsub.length && !(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)) fail('Always-on Gmail needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET too.');
@@ -425,6 +435,11 @@ async function configureAuth(env, urls, extension) {
 // ---------------------------------------------------------------------------
 
 async function main() {
+  if (process.argv.includes('--init')) {
+    console.log(initServerEnv() ? 'Created server.env.' : 'Using the existing server.env.');
+    console.log(`  ${envPath}\nFill in the settings in docs/self-hosting.md, then run npm run server:deploy -- --open.`);
+    return;
+  }
   const env = loadServerEnv();
   const secrets = loadSecrets();
   const extension = extensionId(env);
@@ -439,16 +454,17 @@ async function main() {
     api: env.API_URL || `https://${names.api}.${state.subdomain || 'your-subdomain'}.workers.dev`,
     tracker: env.TRACKER_URL || `https://${names.tracker}.${state.subdomain || 'your-subdomain'}.workers.dev`,
   };
+  // The production config loader imports the same compiled workspaces as the Workers.
+  step('Building the shared packages the Workers bundle');
+  const shared = ['packages/shared', 'packages/api-contract', 'packages/ai', 'packages/cloud-client', 'packages/tracking', 'workers/tracker'];
+  if ((await npx(['tsc', '-b', ...shared])).code !== 0) fail('The TypeScript build failed. Fix the errors above and deploy again.');
+
   step('Validating the production configuration');
   const validation = await npx(['tsx', 'scripts/server/validate-config.mts'], { input: JSON.stringify({
     api: { ...apiVars(env, previewUrls, extension, commit), ...apiSecrets(env, secrets), DATABASE_URL: env.DATABASE_URL },
     tracker: { ENVIRONMENT: 'production', AUTH_PROVIDER: 'supabase', DATA_STORE: 'supabase', SUPABASE_URL: env.SUPABASE_URL, ALLOWED_EMAILS: env.ALLOWED_EMAILS, ...trackerSecrets(env, secrets) },
   }) });
   if (validation.code !== 0) fail('Production configuration is invalid. Fix the settings above before deploying.');
-
-  step('Building the shared packages the Workers bundle');
-  const shared = ['packages/shared', 'packages/api-contract', 'packages/ai', 'packages/cloud-client', 'packages/tracking', 'workers/tracker'];
-  if ((await npx(['tsc', '-b', ...shared])).code !== 0) fail('The TypeScript build failed. Fix the errors above and deploy again.');
 
   if ((await npm(['run', 'assets', '-w', '@pigeonbox/api-worker'])).code !== 0) fail('Copying the dashboard and PDF viewer assets failed.');
   for (const [label, config] of [
@@ -521,6 +537,10 @@ Next:
   3. Optional: always-on Gmail (background sync, prepared drafts, briefings) needs a Google Pub/Sub topic.
      See docs/self-hosting.md#always-on-gmail; add GOOGLE_PUBSUB_TOPIC and GOOGLE_PUBSUB_SERVICE_ACCOUNT to server.env and deploy again.`}
 `);
+  if (openAfter) {
+    const result = await run(process.execPath, ['scripts/open.mjs', '--server']);
+    if (result.code !== 0) console.log('Open your dashboard and browser’s extensions page using the addresses above.');
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
