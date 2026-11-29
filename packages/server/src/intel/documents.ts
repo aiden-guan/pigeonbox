@@ -3,6 +3,7 @@ import { PDFDocument } from 'pdf-lib';
 import { iso, isoOrNull, num, one, type SqlExecutor } from '../db/sql.js';
 import { ApiError } from '../http.js';
 import { randomToken, sha256Hex } from '../platform/crypto.js';
+import { supabaseServiceHeaders } from '../platform/supabase.js';
 import { recordAudit } from './audit.js';
 import type { IntelDeps } from './context.js';
 
@@ -29,7 +30,7 @@ export class SupabaseDocumentStorage implements DocumentStorage {
   ) {}
 
   private headers(extra: Record<string, string> = {}) {
-    return { Authorization: `Bearer ${this.serviceKey}`, apikey: this.serviceKey, ...extra };
+    return { ...supabaseServiceHeaders(this.serviceKey), ...extra };
   }
 
   private async requirePrivateBucket() {

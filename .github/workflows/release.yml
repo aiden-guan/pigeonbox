@@ -60,18 +60,5 @@ jobs:
             "release/PigeonBox-${GITHUB_REF_NAME}.zip" \
             "release/PigeonBox-${GITHUB_REF_NAME}.sha256" \
             --title "PigeonBox ${GITHUB_REF_NAME}" \
-            --notes "Prebuilt extension ZIP for loading unpacked or for the Chrome Web Store. Verify with: sha256sum -c PigeonBox-${GITHUB_REF_NAME}.sha256. See CHANGELOG.md for changes." \
+            --notes "Prebuilt extension ZIP for loading unpacked. Verify with: sha256sum -c PigeonBox-${GITHUB_REF_NAME}.sha256. See CHANGELOG.md for changes." \
             --verify-tag
-
-      # Skipped until the store item exists and its credentials are set (docs/chrome-web-store.md).
-      - name: Publish to the Chrome Web Store
-        if: ${{ vars.CWS_EXTENSION_ID != '' }}
-        env:
-          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
-          CWS_EXTENSION_ID: ${{ vars.CWS_EXTENSION_ID }}
-          CWS_PUBLISH: ${{ vars.CWS_PUBLISH }}
-          CWS_SERVICE_ACCOUNT_JSON: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON }}
-          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
-          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
-          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
-        run: node scripts/publish-chrome-web-store.mjs "release/PigeonBox-${GITHUB_REF_NAME}.zip"

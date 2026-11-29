@@ -1,12 +1,12 @@
 # Self-hosting PigeonBox
 
-PigeonBox has no hosted service. Everything runs on your computer or on accounts you own.
+The PigeonBox repository contains the extension and the server that powered PigeonBox Cloud under the MIT license. Run the extension on your computer and deploy the optional server to your own Cloudflare and Supabase accounts.
 
 | What you want | What you run | Accounts you need |
 | :--- | :--- | :--- |
 | Inbox triage, briefs, drafts and chat with local or bring-your-own-key AI | The extension only: `npm run setup` | None |
 | Read receipts (opens and clicks) | The extension and a tracker: `npm run setup:tracker` ([Convex guide](convex-self-hosting.md)) | Convex (free tier) |
-| Everything: AI on your server, tracking, tracked PDFs, Ask over all your mail, and the always-on Gmail layer (background sync, prepared drafts, follow-ups, briefings, Smart Views, automations, calendar help) | The extension and **your PigeonBox server**: `npm run server:deploy` (this guide) | Cloudflare, Supabase, Google Cloud, an AI provider |
+| Server AI, tracking, tracked PDFs, always-on Gmail and Calendar, teams, sequences, and the developer API and MCP | The extension and **your PigeonBox server**: `npm run server:deploy` (this guide) | Cloudflare, Supabase, Google Cloud, and an OpenAI-compatible AI endpoint |
 
 Start with the extension. Add a server when you want the features in the last row. A server includes its own tracker, so you don't need the Convex one as well.
 
@@ -40,10 +40,10 @@ The code is `packages/server`, deployed as the two Workers. The database schema 
 ## 1. Create the Supabase project
 
 1. Create a project and note its database password.
-2. **Project Settings → API**: copy the project URL, the `anon` (publishable) key and the `service_role` (secret) key.
+2. Copy the project URL from **Connect** and the publishable and secret keys from **Settings → API Keys**. Put them in `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` respectively. Existing deployments can keep their legacy `anon` and `service_role` keys.
 3. **Connect → Transaction pooler**: copy the connection string (port 6543) and put your database password in it.
 
-The deploy script applies the migrations; they enable the extensions they need (`pgmq`, `pg_cron`, `vector`).
+Keep the Data API enabled and keep automatic table exposure off on new projects. The migrations enable `pgmq`, `pg_cron` and `vector` and grant the required Data API permissions to the server role.
 
 ## 2. Create the Google OAuth client
 
@@ -84,7 +84,7 @@ If a preflight build or configuration check fails, no remote changes are made. I
 
 To check `server.env` and bundle both Workers without deploying anything, run `npm run server:deploy -- --dry-run`.
 
-> **The extension ID changes once.** If you had already loaded PigeonBox unpacked without a key, Chrome treats the rebuilt extension as new: local settings and the local index start fresh. To keep the old ID instead, set `EXTENSION_ID` in `server.env` (from `chrome://extensions`) before the first deploy.
+> **Keep your existing extension ID when updating.** An unpacked build without a manifest key gets its ID from the folder Chrome loaded. To keep that ID, build in the same folder and set its current ID in `EXTENSION_ID` before deploying. If your build already has a public `PIGEONBOX_EXTENSION_KEY`, keep it in `apps/extension/.env.local`. A fresh install can use the stable key the deploy script generates.
 
 ## 5. Sign in
 
@@ -128,7 +128,8 @@ All of these go in `server.env`; run `npm run server:deploy` after changing it.
 | `CLOUD_AI_MONTHLY_BUDGET_MICROS` | Per-account monthly AI budget in micro-dollars, priced by the `CLOUD_AI_*_COST_PER_1K_MICROS` settings. Off by default. |
 | `CLOUD_AI_PROVIDER=cloudflare` | Send AI requests through Cloudflare AI Gateway (`CLOUD_AI_BASE_URL` is then the gateway's compat URL; `CLOUD_AI_GATEWAY_TOKEN` if your gateway requires one). |
 | `WEB_SEARCH_PROVIDER=brave`, `WEB_SEARCH_API_KEY` | Lets Ask look things up on the web. |
-| `SEQUENCES_ENABLED=true` | Personalized follow-up sequences. Every batch still needs your approval. |
+| `SEQUENCES_ENABLED=true` | Personalized follow-up sequences. Requires always-on Gmail. Every batch needs your approval. |
+| `MCP_OAUTH_ENABLED=true` | Lets OAuth clients connect to the server's MCP endpoint after you finish the [Supabase OAuth setup](server/mcp-tracked-sending.md#server-setup-for-oauth). The dashboard also issues scoped API tokens. |
 | `EXTRA_EXTENSION_IDS` | More extension IDs allowed to sign in (another browser or computer). |
 
 ## Updating
@@ -142,6 +143,12 @@ npm run server:deploy
 Keep `server.env`, `.local/server-secrets.json` and `apps/extension/.env.local` when updating or moving to another computer. If a previous deployment is recorded but its secret file is missing or incomplete, deploy stops instead of replacing the encryption key. Restore the file from your backup.
 
 Deploying applies new migrations, redeploys both Workers and rebuilds the extension. Reload PigeonBox in `chrome://extensions` afterwards.
+
+### Moving an existing PigeonBox Cloud deployment
+
+Use this repository for new deployments and updates. If you are keeping a previous Cloud database, back it up first. Carry forward your original `DATA_ENCRYPTION_KEYS`, `IP_HASH_SALT` and `INTERNAL_JOB_SECRET` in `.local/server-secrets.json` before running deploy. Keep the original extension ID, API and tracker origins where possible. Existing mail embeds its original tracking URLs, and accounts and encrypted data depend on the original Supabase project and keys.
+
+Review the [billing and waitlist removal migration](../supabase/migrations/20261029000000_remove_billing_and_waitlist.sql) before updating a previous Cloud database. Export any billing or waitlist records you need before that migration runs. For origin changes, follow the [domain migration guide](release-process.md#moving-a-server-to-a-new-domain).
 
 ## Backups and secrets
 

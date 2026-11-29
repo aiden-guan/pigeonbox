@@ -14,15 +14,14 @@ npm run check:versions
 
 `npm run package` produces one ZIP that runs on this computer. There is no official hosted PigeonBox server, so a release build carries no server endpoints: `scripts/lib/release-config.mjs` blanks the `VITE_PIGEONBOX_CLOUD_*` values from the shell and local env files, and packaging fails if any of them appears in the output. People who run their own server build the extension from source; `npm run server:deploy` points that build at their server (see [self-hosting.md](self-hosting.md)). Real-time Pidgy checks remain off by default.
 
-## Version policy: GitHub and the Chrome Web Store agree
+## GitHub Releases
 
-Publishing to the Chrome Web Store is optional; the tagged GitHub Release is the canonical download. When a version is uploaded to the store, it is the same ZIP as a tagged GitHub Release built from the same commit, so the store, the GitHub Release, the tag, `manifest.json`, the package versions and `CHANGELOG.md` never disagree:
+The tagged GitHub Release is the canonical download. Its tag, manifest, workspace packages and changelog all use the same version.
 
 1. Tag the commit (`vX.Y.Z`). `release.yml` builds the ZIP, checks it, and creates the GitHub Release.
-2. If the repository variable `CWS_EXTENSION_ID` is set, the same workflow uploads and submits that ZIP. If it is not set and you publish to the store, upload the ZIP from the GitHub Release by hand. Never upload a ZIP built anywhere else.
-3. If you run a server, raise its `compatibility.minimumVersion` (remote client config) only to a version the extensions using it already run (see Rollout).
+2. If you run a server, raise its `compatibility.minimumVersion` (remote client config) only to a version the extensions using it already run (see Rollout).
 
-A version that never goes to the store (for example a source-only fix) still gets its `CHANGELOG.md` section, but needs no tag. Older local artifacts belong in the ignored `release/archive/`.
+Record source-only fixes under `[Unreleased]` in `CHANGELOG.md`. Older local artifacts belong in the ignored `release/archive/`.
 
 ## What a release build proves
 
@@ -56,10 +55,9 @@ The tag workflow also fails if the build leaves uncommitted generated files, and
    - builds the release package (`PIGEONBOX_RELEASE=1`),
    - rebuilds from scratch and fails if the ZIP's SHA-256 differs (reproducibility),
    - verifies the extracted ZIP in Chromium,
-   - creates the GitHub Release with `PigeonBox-v0.3.0.zip` and `PigeonBox-v0.3.0.sha256`,
-   - uploads the same ZIP to the Chrome Web Store and submits it for review, once the store credentials are configured (see [chrome-web-store.md](chrome-web-store.md#release-automation)). Until then, upload it in the dashboard by hand.
+   - creates the GitHub Release with `PigeonBox-v0.3.0.zip` and `PigeonBox-v0.3.0.sha256`.
 
-6. Store users get the update automatically after review. Users of the GitHub ZIP see it in Settings → Updates.
+6. Users of the GitHub ZIP see the update in Settings → Updates.
 
 Both CI and the tag workflow extract and load the canonical ZIP in Chromium (`tests/browser/release.spec.ts`) to verify that it runs on this computer and that no website can message it. Source builds remain configurable.
 

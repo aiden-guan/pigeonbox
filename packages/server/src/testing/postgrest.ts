@@ -5,8 +5,8 @@
  * Supports what the stores use: select with eq/neq/gt/gte/lt/lte/is/not.is/in
  * filters, order, limit, exact counts (including HEAD), insert, upsert
  * (merge or ignore duplicates), update and delete, with `return=representation`.
- * Requests run as the database owner, like the service role (RLS bypassed);
- * triggers, constraints and foreign keys all apply. Never used in production.
+ * Requests run as service_role. Grants, triggers, constraints and foreign
+ * keys all apply. Never used in production.
  */
 import type { PGlite } from '@electric-sql/pglite';
 
@@ -86,6 +86,10 @@ function reply(status: number, body: unknown, headers: Record<string, string> = 
 
 /** A `fetch` that answers `${base}/rest/v1/<table>` from PGlite. */
 export function postgrestFetch(pg: PGlite): typeof fetch {
+  const query: PGlite['query'] = (sql, params, options) => pg.transaction(async (tx) => {
+    await tx.exec('set local role service_role');
+    return tx.query(sql, params, options);
+  });
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
@@ -95,7 +99,7 @@ export function postgrestFetch(pg: PGlite): typeof fetch {
         const body = await request.json() as Record<string, unknown>;
         const entries = Object.entries(body);
         const args = entries.map(([key], i) => `${ident(key)} => $${i + 1}`).join(',');
-        const result = await pg.query<{ result: unknown }>(`select public.${ident(rpc[1]!)}(${args}) as result`, entries.map(([, value]) => value));
+        const result = await query<{ result: unknown }>(`select public.${ident(rpc[1]!)}(${args}) as result`, entries.map(([, value]) => value));
         return reply(200, result.rows[0]?.result);
       } catch { return reply(400, { message: 'RPC failed' }); }
     }
@@ -110,13 +114,13 @@ export function postgrestFetch(pg: PGlite): typeof fetch {
         const { where } = filters(url, params);
         const headers: Record<string, string> = {};
         if (prefer.has('count=exact')) {
-          const counted = await pg.query<{ n: number }>(`select count(*)::int as n from ${table}${where}`, params);
+          const counted = await query<{ n: number }>(`select count(*)::int as n from ${table}${where}`, params);
           headers['Content-Range'] = `*/${counted.rows[0]!.n}`;
         }
         if (request.method === 'HEAD') return new Response(null, { status: 200, headers });
         const limit = url.searchParams.get('limit');
         const sql = `select ${selectList(url)} from ${table}${where}${orderBy(url)}${limit ? ` limit ${Number(limit)}` : ''}`;
-        return reply(200, (await pg.query(sql, params)).rows, headers);
+        return reply(200, (await query(sql, params)).rows, headers);
       }
       if (request.method === 'POST') {
         const body = (await request.json()) as Record<string, unknown> | Array<Record<string, unknown>>;
@@ -137,7 +141,7 @@ export function postgrestFetch(pg: PGlite): typeof fetch {
             : ` on conflict (${target.join(', ')}) do update set ${columns.map((column) => `${ident(column)} = excluded.${ident(column)}`).join(', ')}`;
         }
         const sql = `insert into ${table} (${columns.map(ident).join(', ')}) values ${values.join(', ')}${conflict}${representation ? ' returning *' : ''}`;
-        const result = await pg.query(sql, params);
+        const result = await query(sql, params);
         return representation ? reply(201, result.rows) : new Response(null, { status: 201 });
       }
       if (request.method === 'PATCH') {
@@ -148,13 +152,13 @@ export function postgrestFetch(pg: PGlite): typeof fetch {
           return `${ident(column)} = $${params.length}`;
         });
         const { where } = filters(url, params);
-        const result = await pg.query(`update ${table} set ${sets.join(', ')}${where}${representation ? ' returning *' : ''}`, params);
+        const result = await query(`update ${table} set ${sets.join(', ')}${where}${representation ? ' returning *' : ''}`, params);
         return representation ? reply(200, result.rows) : new Response(null, { status: 204 });
       }
       if (request.method === 'DELETE') {
         const params: unknown[] = [];
         const { where } = filters(url, params);
-        const result = await pg.query(`delete from ${table}${where}${representation ? ' returning *' : ''}`, params);
+        const result = await query(`delete from ${table}${where}${representation ? ' returning *' : ''}`, params);
         return representation ? reply(200, result.rows) : new Response(null, { status: 204 });
       }
       return reply(405, { message: 'method not allowed' });

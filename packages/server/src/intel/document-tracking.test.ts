@@ -213,6 +213,19 @@ it('reports Supabase deletion failures instead of acknowledging an orphaned file
   await expect(storage.delete(['owner/file.pdf'])).rejects.toMatchObject({ code: 'internal' });
 });
 
+it.each([
+  { key: 'sb_secret_example', bearer: null },
+  { key: 'legacy-service-key', bearer: 'Bearer legacy-service-key' },
+])('authenticates private storage with $key', async ({ key, bearer }) => {
+  const fetch: typeof globalThis.fetch = async (_input, init) => {
+    const headers = new Headers(init?.headers);
+    expect(headers.get('apikey')).toBe(key);
+    expect(headers.get('authorization')).toBe(bearer);
+    return new Response(null, { status: 204 });
+  };
+  await new SupabaseDocumentStorage('https://storage.test', key, 'documents', fetch).delete(['owner/file.pdf']);
+});
+
 it('refuses public storage buckets rather than exposing private documents', async () => {
   const fetch = vi.fn(async () => new Response(JSON.stringify({ public: true })));
   const storage = new SupabaseDocumentStorage('https://storage.test', 'secret', 'documents', fetch);

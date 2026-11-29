@@ -15,6 +15,7 @@ import { generateKeyPairSync, createHash, randomBytes } from 'node:crypto';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { supabaseServiceHeaders } from '../../packages/server/src/platform/supabase.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const dryRun = process.argv.includes('--dry-run');
@@ -373,7 +374,7 @@ async function migrate(databaseUrl) {
 
 /** A private bucket for tracked PDFs. Existing bucket settings are never changed. */
 async function ensureDocumentsBucket(env) {
-  const headers = { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' };
+  const headers = { ...supabaseServiceHeaders(env.SUPABASE_SERVICE_ROLE_KEY), 'Content-Type': 'application/json' };
   const base = env.SUPABASE_URL.replace(/\/+$/, '');
   const existing = await fetch(`${base}/storage/v1/bucket/${encodeURIComponent(env.DOCUMENTS_BUCKET)}`, { headers });
   if (existing.ok) {

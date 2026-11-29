@@ -57,6 +57,19 @@ describe('Cloud migrations', () => {
     expect(functions.rows).toEqual([]);
   });
 
+  it('lets the server use account and usage tables without default Data API grants', async () => {
+    const disposable = '33333333-3333-4333-8333-333333333333';
+    await db.transaction(async (tx) => {
+      await tx.query("insert into auth.users (id, email) values ($1, 'temp@example.test')", [disposable]);
+      await tx.exec('set local role service_role');
+      await tx.query("insert into public.profiles (id, email) values ($1, 'ada@example.com') on conflict (id) do nothing", [ADA]);
+      expect((await tx.query('select email from public.profiles where id = $1', [ADA])).rows).toEqual([{ email: 'ada@example.com' }]);
+      await tx.query('select day, tokens from public.usage_daily where user_id = $1', [ADA]);
+      await tx.query('select tokens from public.usage_global_daily');
+      expect((await tx.query('delete from public.profiles where id = $1 returning id', [disposable])).rows).toEqual([{ id: disposable }]);
+    });
+  });
+
   it('stamp tracking rows with the owner of the email and reject forged owners', async () => {
     await db.query(`insert into public.tracked_emails (tracking_id, user_id, subject, sender) values ('trk_a', '${ADA}', 's', 'ada@example.com')`);
     await db.query(`insert into public.tracking_events (id, tracking_id, type) values ('evt_a', 'trk_a', 'OPEN')`);

@@ -18,8 +18,11 @@ PigeonBox is now fully open source and self-hosted. The server that powered Pige
 ### Changed
 - "PigeonBox Pro" is now "your PigeonBox server". Release builds no longer include a server address; build from source to use your server.
 - A monthly AI budget per account is off unless you set one.
+- Tagged builds publish to GitHub Releases for unpacked installation.
 
 ### Fixed
+- New Supabase projects get explicit server-only Data API grants for accounts, usage and tracking. Account management and tracked PDFs support the current Supabase secret key format.
+- Compose suggestions trim echoed words from the end of a draft before offering new text.
 - Self-hosted deployment validates the full production configuration and bundles both Workers before applying database migrations. A failed post-deploy smoke check now fails the command.
 - Deployment stops if a recorded server has lost its encryption secrets; it also configures sign-in redirects for extra extension IDs and accepts comments in `server.env`.
 - The example GPT-4.1 mini model no longer receives unsupported reasoning parameters.

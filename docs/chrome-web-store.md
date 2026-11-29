@@ -80,18 +80,14 @@ Remaining dashboard actions:
 - [ ] Replace the older description and homepage; add the support URL and current reviewer instructions
 - [ ] Check Privacy practices against the prepared answers, then change visibility from testers to Public for the public launch
 - [ ] Submit for review and confirm the dashboard status. Store approval timing is external.
-- [ ] Optional: set up release automation (below), after the manual release
 
 ## Release automation
 
-After the item exists, every `vX.Y.Z` tag uploads the release ZIP to the store and submits it for review (`scripts/publish-chrome-web-store.mjs`, Chrome Web Store API v2). The step is skipped while `CWS_EXTENSION_ID` is unset.
+PigeonBox's tag workflow publishes to GitHub Releases. Forks that distribute a Chrome Web Store build can upload the tagged ZIP with `scripts/publish-chrome-web-store.mjs` (Chrome Web Store API v2).
 
 1. In [Google Cloud](https://console.cloud.google.com): create or pick a project, enable the **Chrome Web Store API**, create a service account (no roles needed) and a JSON key for it.
 2. In the developer dashboard under **Account**, add the service account's email. Note the **publisher ID** (Publisher → Settings) and the item's ID.
-3. In GitHub → Settings → Secrets and variables → Actions:
-   - variables `CWS_PUBLISHER_ID` and `CWS_EXTENSION_ID`,
-   - secret `CWS_SERVICE_ACCOUNT_JSON` with the whole key file.
-   - Optional variable `CWS_PUBLISH=false` uploads without submitting, so you can submit from the dashboard.
+3. Supply `CWS_PUBLISHER_ID`, `CWS_EXTENSION_ID` and `CWS_SERVICE_ACCOUNT_JSON` through your environment. Set `CWS_PUBLISH=false` to upload and submit for review later from the dashboard.
 
 An OAuth client (`CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN` secrets) works instead of the service account. Its refresh token expires after seven days while the consent screen is in Testing, so prefer the service account.
 

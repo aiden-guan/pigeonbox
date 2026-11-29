@@ -12,6 +12,16 @@ async function sessionUnchanged(page: Page, before: string | null) {
   expect(await page.evaluate((saved) => localStorage.getItem('pigeonbox.session') === saved, before)).toBe(true);
 }
 
+test('dashboard sign-in and reload work with old analytics URLs blocked', async ({ page }) => {
+  await page.route('**/lib/page-analytics.js', (route) => route.abort('blockedbyclient'));
+  await signIn(page);
+  const saved = await page.evaluate(() => localStorage.getItem('pigeonbox.session'));
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: 'Your PigeonBox', exact: true })).toBeVisible();
+  await expect(page.locator('#view .loading-page')).toHaveCount(0);
+  await sessionUnchanged(page, saved);
+});
+
 for (const fault of [
   { name: 'non-JSON profile', path: '**/v1/me', body: '<html>UPSTREAM_PRIVATE_CANARY</html>' },
   { name: 'incomplete profile', path: '**/v1/me', body: '{}' },

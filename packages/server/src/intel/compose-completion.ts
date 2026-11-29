@@ -56,17 +56,42 @@ function numbers(text: string): string[] {
   });
 }
 
+// Use the model's original character offsets so punctuation at the start of the
+// new suffix survives, e.g. "send me, if you can" → ", if you can".
+const completionWords = (text: string) => [...text.matchAll(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)];
+const comparable = (word: RegExpMatchArray) => word[0].normalize('NFKC').replaceAll('’', "'").toLowerCase();
+
+function freshSuffix(text: string, claim: string): string | undefined {
+  const typed = completionWords(claim).map(comparable);
+  const words = completionWords(text);
+  const suggested = words.map(comparable);
+  let overlap = Math.min(typed.length, suggested.length);
+  while (overlap > 0 && suggested.slice(0, overlap).join(' ') !== typed.slice(-overlap).join(' ')) {
+    overlap -= 1;
+  }
+  const remaining = suggested.slice(overlap);
+  if (!remaining.length || overlap === typed.length) return;
+  const written = ` ${typed.join(' ')} `;
+  if (remaining.length >= 3 && written.includes(` ${remaining.join(' ')} `)) return;
+  for (let start = 0; start + 4 <= remaining.length; start += 1) {
+    if (written.includes(` ${remaining.slice(start, start + 4).join(' ')} `)) return;
+  }
+  if (!overlap) return text;
+  const end = words[overlap - 1]!;
+  return text.slice(end.index! + end[0].length);
+}
+
 /** Validate proof quotes, relevance, objective values and freshness after AI. */
 export function validateCompletion(value: z.infer<typeof CompletionJudgmentSchema> | null | undefined, input: {
   claim: string; ids: string[]; evidence: ContextItem[]; now: Date; timeZone: string; allowWriting?: boolean;
 }): ComposeCompletion | undefined {
   if (!value || value.confidence < 0.9 || !detectComposeCompletion(input.claim)) return;
-  let text = value.text.replace(/\s+/g, ' ');
+  let text = freshSuffix(value.text.replace(/\s+/g, ' '), input.claim);
+  if (!text) return;
   if (/^[\p{L}\p{N}]/u.test(text)) text = ` ${text}`;
   if (text.length > 240) return;
   if (!text.trim() || !safeMemoryText(text) || /[<>[\]]|https?:|www\.|@/i.test(text) ||
       /\b(?:i(?:'ll| will)|we(?:'ll| will)|i promise|we promise|guarantee)\b/i.test(text)) return;
-  if (text.trimStart().toLowerCase().startsWith(input.claim.trim().toLowerCase())) return;
   if (value.kind === 'writing') return input.allowWriting && !value.proofs.length ? validateWritingCompletion(text, input.claim, value.confidence) : undefined;
   if (!value.proofs.length) return;
   const proofs = value.proofs.map(proof => {

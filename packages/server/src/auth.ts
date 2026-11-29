@@ -2,6 +2,7 @@ import type { AuthorizeQuery, CloudSession } from '@pigeonbox/api-contract';
 import { EncryptJWT, SignJWT, createRemoteJWKSet, jwtDecrypt, jwtVerify, type JWTPayload } from 'jose';
 import type { Config } from './config.js';
 import { ApiError } from './http.js';
+import { supabaseServiceHeaders } from './platform/supabase.js';
 
 export type Identity = { userId: string; email: string | null };
 /** A session from a sign-in code. */
@@ -171,7 +172,7 @@ export class SupabaseAuthProvider implements AuthProvider {
   async linkCode(identity: Identity, query: AuthorizeQuery): Promise<string> {
     const key = await this.linkKey();
     // Read the current auth user first; a stale email claim must never create another user.
-    const headers = { apikey: this.config.supabase.serviceRoleKey!, Authorization: `Bearer ${this.config.supabase.serviceRoleKey!}`, 'Content-Type': 'application/json' };
+    const headers = { ...supabaseServiceHeaders(this.config.supabase.serviceRoleKey!), 'Content-Type': 'application/json' };
     const current = await this.fetchImpl(`${this.url}/auth/v1/admin/users/${identity.userId}`, { headers });
     if (!current.ok) throw new ApiError('invalid_token', 'Your PigeonBox account could not be verified. Sign in again.');
     const user = await current.json() as { id?: string; email?: string; email_confirmed_at?: string };
@@ -226,7 +227,7 @@ export class SupabaseAuthProvider implements AuthProvider {
     if (!key) throw new ApiError('not_configured', 'Account deletion is not configured.');
     const response = await this.fetchImpl(`${this.url}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
       method: 'DELETE',
-      headers: { apikey: key, Authorization: `Bearer ${key}` },
+      headers: supabaseServiceHeaders(key),
     });
     if (!response.ok && response.status !== 404) throw new ApiError('internal', 'Could not delete the account.');
   }

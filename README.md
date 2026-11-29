@@ -2,7 +2,7 @@
 
 **Sort Gmail, understand a thread, and prepare a reply from a workspace inside your inbox. Free and open source, and it runs on your computer or on a server you own.**
 
-PigeonBox is a Manifest V3 Chrome extension with a local mailbox index and on-device AI options. Add your own server when you want always-on features. There is no PigeonBox account, subscription or hosted service: you choose where AI runs, where mail data is stored and whether to track mail.
+PigeonBox is a Manifest V3 Chrome extension with a local mailbox index and on-device AI options. This repository contains the extension and the full MIT-licensed server, including the dashboard, tracking and always-on Gmail features formerly offered as PigeonBox Cloud. You choose where AI runs, where mail data is stored and whether to track mail. Your server's access list controls who can sign in and use its configured features.
 
 [Install](#install) · [Self-hosting](docs/self-hosting.md) · [How it works](#architecture) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
 

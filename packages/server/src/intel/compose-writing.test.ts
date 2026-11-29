@@ -18,6 +18,14 @@ describe('writing assistance without factual sources', () => {
   it('does not complete a biography through the nonfactual path', () => {
     expect(validateCompletion({ ...value, text: ' with experience in marketing.' }, { ...input, claim: 'I used to run a paid community' })).toBeUndefined();
   });
+  it('offers only fresh words after the draft', () => {
+    const claim = 'I reviewed everything you sent in the first email and wondered if you could send me';
+    expect(validateCompletion({ ...value, text: 'wondered if you could send me' }, { ...input, claim })).toBeUndefined();
+    expect(validateCompletion({ ...value, text: ' everything you sent in the first email' }, { ...input, claim })).toBeUndefined();
+    expect(validateCompletion({ ...value, text: 'send me the latest version when you have a chance?' }, { ...input, claim })?.text).toBe(value.text);
+    expect(validateCompletion({ ...value, text: 'me, if you have a moment?' }, input)?.text).toBe(', if you have a moment?');
+    expect(validateCompletion({ ...value, text: 'Could you please send me the file?' }, input)).toBeUndefined();
+  });
   it('offers a concise rewrite while preserving dates, names, amounts and uncertainty', () => {
     const claim = 'I just wanted to ask if you could send the proposal in order to review it before Friday.';
     const writing = { text: 'I wanted to ask if you could send the proposal to review it before Friday.', reason: 'concision' as const, confidence: 0.98 };
