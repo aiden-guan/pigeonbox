@@ -32,14 +32,14 @@ kbd { padding:var(--pb-space-1) var(--pb-space-1); border:1px solid var(--pb-ink
 
 html,body,#root {width:100%;height:100%;min-width:0;min-height:0;margin:0;background:var(--pb-ink)}
 .gi-app.pb-panel {background:var(--pb-ink);font-size:var(--pb-size-secondary)}
-.pb-panel .pb-panel-header {padding:var(--pb-space-3) var(--pb-gutter) 0;border-bottom:0;background:var(--pb-surface-raised);flex:none}
+.pb-panel .pb-panel-header {padding:var(--pb-space-3) var(--pb-gutter) 0;border-bottom:1px solid var(--pb-ink-rule);background:var(--pb-surface-raised);flex:none}
 .pb-panel-identity .gi-brand-sub {display:none}
 .pb-panel-identity .gi-pigeon {font-size:var(--pb-size-display)!important}
 .pb-panel-identity .gi-brand-lockup {font-size:var(--pb-size-body)}
 .pb-panel-identity {margin-bottom:var(--pb-space-2)}
 .pb-command-launcher {min-height:36px;border-radius:var(--pb-radius-sm);font-size:var(--pb-size-label)}
 .pb-command-launcher>span {color:var(--pb-ink-muted)}
-.pb-workspace-navigation {display:flex;align-items:center;justify-content:space-between;gap:var(--pb-space-3);min-height:44px;border-bottom:1px solid var(--pb-ink-rule);margin-top:var(--pb-space-2)}
+.pb-workspace-navigation {display:flex;align-items:center;justify-content:space-between;gap:var(--pb-space-3);min-height:44px;margin-top:var(--pb-space-2)}
 .pb-workspace-navigation .pb-panel-nav {display:flex;align-items:center;flex:none;margin:0;padding:0;border:0;gap:var(--pb-space-5)}
 .pb-panel-nav .gi-seg {position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:44px;min-height:44px;padding:0;border:0;border-radius:0;background:transparent;font:var(--pb-weight-medium) var(--pb-size-label)/1 var(--pb-sans);white-space:nowrap}
 .pb-panel-nav .gi-seg::after {content:'';position:absolute;inset:auto 0 0;height:2px;background:transparent}
@@ -49,8 +49,8 @@ html,body,#root {width:100%;height:100%;min-width:0;min-height:0;margin:0;backgr
 .pb-workspace-navigation .pb-icon-btn {padding:0}
 .pb-panel-content {display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
 .pb-panel-content>div {animation:none}
-.pb-inbox-select {display:flex;align-items:center;gap:var(--pb-space-3);margin:var(--pb-space-3) var(--pb-space-4) var(--pb-space-2);color:var(--pb-ink-muted);font-size:var(--pb-size-meta)}
-.pb-inbox-select select {background:var(--pb-ink-2);border:1px solid var(--pb-ink-rule);color:var(--pb-ink-text);padding:var(--pb-space-2) var(--pb-space-2);font:inherit;font-size:var(--pb-size-label);border-radius:var(--pb-radius-sm);flex:1}
+.pb-inbox-select {display:flex;flex-wrap:wrap;align-items:center;gap:var(--pb-space-2);margin:var(--pb-space-3) var(--pb-gutter) var(--pb-space-2);color:var(--pb-ink-muted);font-size:var(--pb-size-meta)}
+.pb-inbox-select select {background:var(--pb-ink-2);border:1px solid var(--pb-ink-rule);color:var(--pb-ink-text);padding:var(--pb-space-2) var(--pb-space-2);font:inherit;font-size:var(--pb-size-label);border-radius:var(--pb-radius-sm);flex:1 1 6rem;min-width:0}
 .pb-inbox-select select.pb-inbox-sort {flex:0 0 auto;margin-left:auto}
 .pb-panel-content>.pb-inbox {display:flex;min-width:0}
 .pb-inbox-sections {display:flex;gap:var(--pb-space-3);padding:var(--pb-space-2) var(--pb-gutter) 0;border-bottom:1px solid var(--pb-border);flex:none}
@@ -59,7 +59,9 @@ html,body,#root {width:100%;height:100%;min-width:0;min-height:0;margin:0;backgr
 .pb-inbox-purpose {margin:var(--pb-space-3) var(--pb-gutter);font-size:var(--pb-size-meta);color:var(--pb-fg-muted);line-height:1.5}
 .pb-sent-tools {display:flex;justify-content:space-between;gap:var(--pb-space-2);padding:0 var(--pb-gutter) var(--pb-space-3)}
 .pb-sent-more {margin:var(--pb-space-2) var(--pb-gutter)}
-.pb-inbox .pb-dispatch-list {padding:0 var(--pb-gutter)}
+/* Rows run edge to edge; the row itself carries the gutter so text lines up with the controls above. */
+.pb-inbox .pb-dispatch-thread[data-selected=true] .pb-thread-heading,.pb-inbox .pb-brief-back {padding-inline:var(--pb-gutter)}
+.pb-inbox .pb-thread-enter {right:var(--pb-gutter)}
 .pb-activity .gi-shadow-decision {padding:var(--pb-space-3) 0;margin:0;border:0;border-bottom:1px solid var(--pb-border);border-radius:0;background:transparent;overflow-wrap:anywhere}
 .pb-activity[data-waiting-only=true] .gi-cloud-section-head h2 {font-size:var(--pb-size-label);color:var(--pb-fg-muted)}
 .pb-activity[data-waiting-only=true] .gi-cloud-block {border-top:0;padding-top:0}
@@ -119,6 +121,8 @@ html,body,#root {width:100%;height:100%;min-width:0;min-height:0;margin:0;backgr
 .pb-task-suggestion{border-left:2px dashed var(--pb-border-strong);border-top:0;padding:var(--pb-space-2) var(--pb-space-3);margin:var(--pb-space-3) 0;background:var(--pb-surface-inset)}
 .pb-ask-content{padding:0 var(--pb-gutter) var(--pb-space-3)}
 @media(max-width:359px){.gi-app.pb-panel{--pb-gutter:var(--pb-space-3)}.pb-command-launcher>kbd{display:none}.pb-workspace-navigation .pb-panel-nav{gap:var(--pb-space-3)}}
+/* Below the side panel's minimum width the selects explain themselves; drop the visible label so the sort stays on the same row. */
+@media(max-width:319px){.pb-inbox-select>span:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){.pb-current-thread,.pb-panel-content>div{animation:none}}
 
 .pb-current-thread .gi-cloud-draft{white-space:pre-wrap;user-select:text}.pb-current-thread .gi-cloud-draft mark{background:var(--pb-accent-soft);color:var(--pb-copper-bright)}.pb-current-thread .gi-cloud-warn{color:var(--pb-copper-bright);font-size:var(--pb-size-meta)}.pb-current-thread .pb-tasks{padding:var(--pb-space-4) 0 0;border-bottom:0}
