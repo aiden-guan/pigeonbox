@@ -58,3 +58,21 @@ test('Inbox controls and messages use the available width in wide workspaces', a
     expect(await inbox.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   }
 });
+
+test('Inbox filters stay on one row inside the gutter down to the narrowest float', async ({ app }) => {
+  const page = await app.page('workspace');
+  await page.getByRole('navigation', { name: 'Workspace' }).getByRole('button', { name: 'Inbox', exact: true }).click();
+  for (const width of [280, 320, 420]) {
+    await page.setViewportSize({ width, height: 800 });
+    const inbox = (await page.locator('.pb-inbox').boundingBox())!;
+    const mail = (await page.getByRole('button', { name: 'Mail', exact: true }).boundingBox())!;
+    const filters = (await page.locator('.pb-inbox-select').boundingBox())!;
+    const category = (await page.getByLabel('Inbox category').boundingBox())!;
+    const sort = (await page.getByLabel('Sort order').boundingBox())!;
+    const gutter = mail.x - inbox.x;
+    expect(Math.abs(filters.x - mail.x)).toBeLessThan(1);
+    expect(sort.x + sort.width).toBeLessThanOrEqual(inbox.x + inbox.width - gutter + 1);
+    expect(Math.abs(sort.y - category.y)).toBeLessThan(1);
+    await page.screenshot({ path: `test-results/inbox-filters-${width}.png` });
+  }
+});
