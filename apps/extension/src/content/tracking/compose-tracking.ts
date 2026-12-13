@@ -84,6 +84,13 @@ export type ComposeTrackingDeps = {
 };
 
 const sessions = new Map<string, ComposeTrackingSession>();
+const recheckDrafts = new Map<string, () => void>();
+
+/** An already-open draft can outlive the worker's sign-in or settings refresh. */
+export function refreshComposeTracking(): void {
+  for (const recheck of recheckDrafts.values()) recheck();
+}
+
 const refreshers = new Map<string, () => void>();
 const allocationTasks = new Map<string, Promise<ComposeTrackingSession | null>>();
 const modifierTasks = new Map<string, Promise<boolean>>();
@@ -106,6 +113,7 @@ export function resetComposeSessionsForTests(): void {
   controlCleanups.clear();
   sessions.clear();
   refreshers.clear();
+  recheckDrafts.clear();
   allocationTasks.clear();
   modifierTasks.clear();
   for (const timer of detailSyncTimers.values()) window.clearTimeout(timer);
@@ -140,6 +148,20 @@ export function attachSdkComposeTracking(view: SdkComposeView, deps: ComposeTrac
       return ensureRequestModifierRegistered(composeSessionId, view, deps);
     });
   };
+  recheckDrafts.set(composeSessionId, () => {
+    if (session.destroyed || session.state === 'SENT' || session.state === 'SENDING') return;
+    paint(composeSessionId);
+    if (session.trackingId) return;
+    // An in-flight check may have already read the old settings. Recheck after
+    // it settles, sharing any allocation started by another settings event.
+    const pending = allocationTasks.get(composeSessionId);
+    if (pending) {
+      void pending.then(() => {
+        if (!session.destroyed && !session.trackingId && session.state !== 'FAILED' &&
+            session.state !== 'SENT' && session.state !== 'SENDING') ensure();
+      });
+    } else ensure();
+  });
   ensure();
   void view.getDraftID?.().then(() => ensure()).catch((error: unknown) => {
     const current = sessions.get(composeSessionId);
@@ -228,6 +250,7 @@ export function attachSdkComposeTracking(view: SdkComposeView, deps: ComposeTrac
     controlCleanups.get(composeSessionId)?.();
     controlCleanups.delete(composeSessionId);
     refreshers.delete(composeSessionId);
+    recheckDrafts.delete(composeSessionId);
     clearDetailsSync(composeSessionId);
     if (current.state !== 'SENT' && current.state !== 'SENDING' && current.trackingId) {
       deps.cancelTracked(current.trackingId);
@@ -291,7 +314,11 @@ async function allocateNow(
     session.trackOpens = settings.trackOpens;
     session.trackLinks = settings.trackLinks;
   }
-  if (!trackingConfigured(settings) || !wantsTracking(session)) return session;
+  if (session.destroyed || sessions.get(composeSessionId) !== session) return null;
+  if (!trackingConfigured(settings) || !wantsTracking(session)) {
+    paint(composeSessionId);
+    return session;
+  }
   const details = trackedDetails(view);
   if (details.recipients.length === 0) {
     session.state = 'WAITING_FOR_RECIPIENTS';
@@ -846,6 +873,17 @@ function toggleMenu(
   const menu = document.createElement('div');
   menu.className = 'gi-menu';
   menu.setAttribute('data-gi-ui', 'track-menu');
+  if (!session.trackingId && (session.state === 'FAILED' || !trackingConfigured(deps.getSettings()))) {
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'gi-menu-row';
+    retry.textContent = 'Retry tracking';
+    retry.addEventListener('click', () => {
+      menu.remove();
+      recheckDrafts.get(composeSessionId)?.();
+    });
+    menu.append(retry);
+  }
   menu.append(checkRow('Track opens', session.trackOpens, (on) => {
     session.trackOpens = on;
     session.trackingChosen = true;

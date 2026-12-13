@@ -10,6 +10,7 @@ import {
   getComposeSession,
   listComposeSessions,
   resetComposeSessionsForTests,
+  refreshComposeTracking,
   type ComposeTrackingDeps,
 } from './compose-tracking';
 import { GmailComposeSendHarness } from './gmail-send-harness';
@@ -76,6 +77,48 @@ describe('compose tracking sessions', () => {
     expect(root.querySelectorAll('[data-gi-ui="track-toggle"]')).toHaveLength(1);
     gmail.emit('destroy');
     expect(root.querySelector('[data-gi-ui="track-toggle"]')).toBeNull();
+  });
+
+  it('recovers an open draft when tracker access returns without another edit', async () => {
+    resetComposeSessionsForTests();
+    const gmail = new GmailComposeSendHarness('new');
+    gmail.recipients = [{ emailAddress: 'a@example.com' }];
+    let current = { ...settings, personalApiToken: '' };
+    const tracking = deps({ getSettings: () => current });
+    const id = attachSdkComposeTracking(gmail.view(), tracking);
+    const label = () => gmail.element.querySelector('[data-gi-ui="track-toggle"]')?.textContent;
+    await vi.waitFor(() => expect(label()).toBe('Tracking unavailable'));
+    expect(tracking.created).toBe(0);
+    current = settings;
+    refreshComposeTracking();
+    refreshComposeTracking();
+    await vi.waitFor(() => expect(getComposeSession(id)?.trackingId).toBe('trk_1'));
+    expect(label()).toBe('Tracking on');
+    expect(tracking.created).toBe(1);
+    gmail.emit('destroy');
+    refreshComposeTracking();
+    expect(listComposeSessions()).toHaveLength(0);
+  });
+
+  it('allows retry after a failed allocation without editing or sending', async () => {
+    resetComposeSessionsForTests();
+    const gmail = new GmailComposeSendHarness('new');
+    gmail.recipients = [{ emailAddress: 'a@example.com' }];
+    let offline = true;
+    const tracking = deps();
+    const create = tracking.createTracked;
+    tracking.createTracked = async input => offline ? null : create(input);
+    const id = attachSdkComposeTracking(gmail.view(), tracking);
+    const button = gmail.element.querySelector<HTMLButtonElement>('[data-gi-ui="track-toggle"]')!;
+    await vi.waitFor(() => expect(button.textContent).toBe('Tracking unavailable'));
+    offline = false;
+    button.click();
+    const retry = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-gi-ui="track-menu"] button'))
+      .find(row => row.textContent === 'Retry tracking');
+    retry!.click();
+    await vi.waitFor(() => expect(getComposeSession(id)?.trackingId).toBe('trk_1'));
+    expect(tracking.sent).toHaveLength(0);
+    gmail.emit('destroy');
   });
 
   it('waits for a recipient and allocates one tracker', async () => {

@@ -41,7 +41,7 @@ import { autofillPreparedReply, claimThread, composerIsEmpty, holdsUneditedPrepa
 import { VARIANT_CHOICE_KEY } from './compose/variant-choice';
 import type { ThreadIntel } from '@pigeonbox/api-contract';
 import { isVisibleCommand, type CommandId } from './commands';
-import { attachSdkComposeTracking, type ComposeTrackingSession } from './tracking/compose-tracking';
+import { attachSdkComposeTracking, refreshComposeTracking, type ComposeTrackingSession } from './tracking/compose-tracking';
 import { attachPlaceholderGuard } from './shell/placeholder-guard';
 import {
   buildSelfViewEventId,
@@ -169,8 +169,9 @@ function send<T>(message: unknown, timeoutMs = 12_000): Promise<T | undefined> {
 }
 
 async function refreshSettings(): Promise<void> {
+  const previous = settings;
   const res = await send<{ settings?: PublicExtensionSettings }>({ type: 'GET_PUBLIC_SETTINGS' });
-  if (res?.settings) settings = res.settings;
+  if (res?.settings && previous === settings) settings = res.settings;
 }
 
 async function tryLoadInboxSdk(): Promise<InboxSdkLike | null> {
@@ -404,8 +405,15 @@ function trackingDeps() {
 
 /** Merge settings from the worker; a new remote config revision drops cached compose answers. */
 function applyPublicSettings(next: PublicExtensionSettings): void {
+  const previous = settings;
   const before = settings.composeTuning?.revision;
   settings = { ...settings, ...next };
+  if (previous.hasPersonalApiToken !== settings.hasPersonalApiToken ||
+      previous.trackerBaseUrl !== settings.trackerBaseUrl ||
+      previous.trackingEnabled !== settings.trackingEnabled ||
+      previous.trackOpens !== settings.trackOpens || previous.trackLinks !== settings.trackLinks) {
+    refreshComposeTracking();
+  }
   if (!next.composeTuning) delete settings.composeTuning;
   sentStatus?.setTrackerBaseUrl(settings.trackerBaseUrl || '');
   if (settings.composeTuning?.revision !== before) invalidateBrainChecks();
